@@ -2286,8 +2286,8 @@
           return;
         }
 
-        // Strict private path per user: /artifacts/{appId}/users/{userId}/bomatronium/state
-        const stateDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'bomatronium', 'state');
+        // Shared path so all browsers and devices (PC, iPad, Safari, Chrome) sync the same list
+        const stateDocRef = doc(db, 'artifacts', appId, 'shared', 'state');
         let isApplyingRemote = false;
         let syncDebounceId = null;
 
