@@ -1933,6 +1933,14 @@
       renderSavedChordChartList();
     });
 
+    el.savedStrumDeleteBtn.addEventListener('click', () => {
+      if (!state.activeSavedId) return;
+      state.savedStrums = state.savedStrums.filter((p) => p.id !== state.activeSavedId);
+      state.activeSavedId = null;
+      persistSavedStrums();
+      renderSavedStrumList();
+    });
+
     el.syncBarBtn.addEventListener('click', () => {
       state.syncBar = !state.syncBar;
       el.syncBarText.textContent = state.syncBar ? 'ON' : 'OFF';
