@@ -263,13 +263,13 @@
             <div id="subLedsContainer" class="flex items-center gap-1"></div>
           </div>
         </div>
-        <div class="font-mono text-[11px] font-bold text-slate-400 whitespace-nowrap flex items-center gap-1.5">
+        <div class="font-mono text-sm sm:text-base font-bold text-slate-400 whitespace-nowrap flex items-center gap-1.5">
           <span>TIME</span>
           <span id="timeCounter" class="text-emerald-400 tracking-wider">00:00</span>
         </div>
       </div>
 
-      <div id="beatLedsContainer" class="flex items-center justify-center gap-6 sm:gap-10">
+      <div id="beatLedsContainer" class="flex items-center justify-center flex-wrap gap-3 sm:gap-6">
         <!-- Beat LEDs populated by JS -->
       </div>
 
@@ -294,6 +294,7 @@
         <div class="flex items-center gap-1.5 shrink-0">
           <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400">Custom Strum</span>
           <div class="flex items-center gap-0.5 bg-chassis border border-slate-800 rounded-lg p-0.5">
+            <button id="strumMeter34Btn" type="button" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-slate-400 hover:text-white transition">3/4</button>
             <button id="strumMeter44Btn" type="button" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500 text-slate-950 transition">4/4</button>
             <button id="strumMeter68Btn" type="button" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-slate-400 hover:text-white transition">6/8</button>
           </div>
@@ -366,6 +367,9 @@
             <option value="4" selected>4 / 4</option>
             <option value="5">5 / 4</option>
             <option value="6">6 / 8</option>
+            <option value="7">7 / 8</option>
+            <option value="9">9 / 8</option>
+            <option value="12">12 / 8</option>
           </select>
         </div>
 
@@ -624,18 +628,20 @@
     ];
     const SUB_LABELS_68 = ['1', '2', '3', '4', '5', '6'];
 
-    // Step cycle options: dir ('D'|'U'|'M'|'N'), accent (bool)
-    // D = Down, U = Up, M = Mute (X), N = Skip/Rest (blank)
-    const STRUM_STATES = [
-      { d: 'D', a: false }, // ↓
-      { d: 'D', a: true },  // > ↓
-      { d: 'U', a: false }, // ↑
-      { d: 'U', a: true },  // > ↑
-      { d: 'M', a: false }, // X (mute)
-      { d: 'N', a: false }, // blank (skip/rest)
-    ];
+    function detectStrumMeter(patternLen) {
+      if (patternLen === 6) return '6/8';
+      if (patternLen === 12) return '3/4';
+      return '4/4';
+    }
 
     function createDefaultCustomStrum(meter = '4/4') {
+      if (meter === '3/4') {
+        return [
+          { d: 'D', a: true },  { d: 'N', a: false }, { d: 'D', a: false }, { d: 'U', a: false },
+          { d: 'D', a: false }, { d: 'N', a: false }, { d: 'D', a: false }, { d: 'U', a: false },
+          { d: 'D', a: false }, { d: 'N', a: false }, { d: 'D', a: false }, { d: 'U', a: false },
+        ];
+      }
       if (meter === '6/8') {
         return [
           { d: 'D', a: true },  { d: 'D', a: false }, { d: 'U', a: false },
@@ -701,7 +707,7 @@
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.pattern) && parsed.pattern.length > 0) {
             return {
-              meter: parsed.meter || (parsed.pattern.length === 6 ? '6/8' : '4/4'),
+              meter: parsed.meter || detectStrumMeter(parsed.pattern.length),
               pattern: parsed.pattern,
             };
           }
@@ -735,7 +741,7 @@
     const state = {
       isPlaying: false,
       bpm: 75,
-      beatsPerBar: initialStrum.meter === '6/8' ? 6 : 4,
+      beatsPerBar: initialStrum.meter === '6/8' ? 6 : initialStrum.meter === '3/4' ? 3 : 4,
       subdivision: 1,
       soundKit: 'beep',
       volume: 0.75,
@@ -755,7 +761,7 @@
       customStrum: initialStrum.pattern,
       savedStrums: loadSavedStrums(),
       activeSavedId: null,
-      beatAccents: [3, 1, 3, 1, 1, 1],
+      beatAccents: [3, 1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       currentBeat: 0,
       currentSub: 0,
       currentBar: 1,
@@ -820,6 +826,7 @@
       metronomeClickText: document.getElementById('metronomeClickText'),
       flashToggleBtn: document.getElementById('flashToggleBtn'),
       flashStatusText: document.getElementById('flashStatusText'),
+      strumMeter34Btn: document.getElementById('strumMeter34Btn'),
       strumMeter44Btn: document.getElementById('strumMeter44Btn'),
       strumMeter68Btn: document.getElementById('strumMeter68Btn'),
       strumNameInput: document.getElementById('strumNameInput'),
@@ -1235,7 +1242,7 @@
       state.savedStrums.forEach((preset) => {
         const opt = document.createElement('option');
         opt.value = preset.id;
-        const presetMeter = preset.meter || (preset.pattern.length === 6 ? '6/8' : '4/4');
+        const presetMeter = preset.meter || detectStrumMeter(preset.pattern.length);
         opt.textContent = `${preset.name} (${presetMeter})`;
         if (preset.id === state.activeSavedId) opt.selected = true;
         el.savedStrumSelect.appendChild(opt);
@@ -1245,12 +1252,15 @@
     }
 
     function updateStrumMeterButtons() {
-      const is68 = state.strumMeter === '6/8';
+      const m = state.strumMeter;
+      el.strumMeter34Btn.className = `px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition ${
+        m === '3/4' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+      }`;
       el.strumMeter44Btn.className = `px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition ${
-        !is68 ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+        m === '4/4' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
       }`;
       el.strumMeter68Btn.className = `px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition ${
-        is68 ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+        m === '6/8' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
       }`;
     }
 
@@ -1259,7 +1269,7 @@
       state.strumMeter = meter;
       state.activeSavedId = null;
       state.customStrum = createDefaultCustomStrum(meter);
-      state.beatsPerBar = meter === '6/8' ? 6 : 4;
+      state.beatsPerBar = meter === '6/8' ? 6 : meter === '3/4' ? 3 : 4;
       el.beatsPerBarSelect.value = String(state.beatsPerBar);
       saveCurrentStrum();
       updateStrumMeterButtons();
@@ -1271,7 +1281,8 @@
     function renderStrumStrip() {
       el.strumStrip.innerHTML = '';
       const is68 = state.strumMeter === '6/8';
-      const numGroups = is68 ? 2 : 4;
+      const is34 = state.strumMeter === '3/4';
+      const numGroups = is68 ? 2 : is34 ? 3 : 4;
       const stepsPerGroup = is68 ? 3 : 4;
       const labels = is68 ? SUB_LABELS_68 : SUB_LABELS;
 
@@ -1742,8 +1753,7 @@
           }
         }
         const chordName = chords[activeIdxForAudio] || chords[0];
-
-        if (state.strumMeter === '6/8') {
+          if (state.strumMeter === '6/8') {
           const stepIdx = beatIdx % 6;
           const step = state.customStrum[stepIdx];
           if (step) triggerGuitarStrum(time, chordName, step.d, step.a);
@@ -1752,11 +1762,12 @@
           }, delayMs);
           strumTimeouts.push(sId);
         } else {
-          // 4/4 (16 steps = 4 per beat)
+          // 4/4 (16 steps = 4 per beat) or 3/4 (12 steps = 4 per beat)
           const stepsPerBeat = 4;
           const beatDurationSec = 60.0 / state.bpm;
           const stepDurationSec = beatDurationSec / stepsPerBeat;
-          const mappedBeat = beatIdx % 4;
+          const beatMod = state.strumMeter === '3/4' ? 3 : 4;
+          const mappedBeat = beatIdx % beatMod;
           for (let s = 0; s < stepsPerBeat; s++) {
             const globalStep = mappedBeat * stepsPerBeat + s;
             const stepTime = time + s * stepDurationSec;
@@ -2094,9 +2105,9 @@
             persistSavedStrums();
           }
           if (Array.isArray(data.customStrum) && data.customStrum.length > 0) {
-            state.strumMeter = data.strumMeter || (data.customStrum.length === 6 ? '6/8' : '4/4');
+            state.strumMeter = data.strumMeter || detectStrumMeter(data.customStrum.length);
             state.customStrum = data.customStrum;
-            state.beatsPerBar = state.strumMeter === '6/8' ? 6 : 4;
+            state.beatsPerBar = state.strumMeter === '6/8' ? 6 : state.strumMeter === '3/4' ? 3 : 4;
             el.beatsPerBarSelect.value = String(state.beatsPerBar);
             saveCurrentStrum();
           }
@@ -2137,7 +2148,7 @@
       el.flashToggleBtn.classList.toggle('text-slate-400', !state.flashEnabled);
       el.flashToggleBtn.classList.toggle('border-slate-700/80', !state.flashEnabled);
     });
-
+    el.strumMeter34Btn.addEventListener('click', () => setStrumMeter('3/4'));
     el.strumMeter44Btn.addEventListener('click', () => setStrumMeter('4/4'));
     el.strumMeter68Btn.addEventListener('click', () => setStrumMeter('6/8'));
 
@@ -2150,7 +2161,7 @@
     });
 
     el.strumClearBtn.addEventListener('click', () => {
-      const len = state.strumMeter === '6/8' ? 6 : 16;
+      const len = state.strumMeter === '6/8' ? 6 : state.strumMeter === '3/4' ? 12 : 16;
       state.customStrum = Array.from({ length: len }, () => ({ d: 'N', a: false }));
       state.activeSavedId = null;
       saveCurrentStrum();
@@ -2191,11 +2202,11 @@
         el.savedStrumDeleteBtn.classList.add('hidden');
         return;
       }
-      const presetMeter = preset.meter || (preset.pattern.length === 6 ? '6/8' : '4/4');
+      const presetMeter = preset.meter || detectStrumMeter(preset.pattern.length);
       state.strumMeter = presetMeter;
       state.customStrum = preset.pattern.map((s) => ({ d: s.d, a: s.a }));
       state.activeSavedId = preset.id;
-      state.beatsPerBar = presetMeter === '6/8' ? 6 : 4;
+      state.beatsPerBar = presetMeter === '6/8' ? 6 : presetMeter === '3/4' ? 3 : 4;
       el.beatsPerBarSelect.value = String(state.beatsPerBar);
       saveCurrentStrum();
       updateStrumMeterButtons();
@@ -2273,9 +2284,9 @@
           changed = true;
         }
         if (Array.isArray(data.customStrum) && data.customStrum.length > 0) {
-          state.strumMeter = data.strumMeter || (data.customStrum.length === 6 ? '6/8' : '4/4');
+          state.strumMeter = data.strumMeter || detectStrumMeter(data.customStrum.length);
           state.customStrum = data.customStrum;
-          state.beatsPerBar = state.strumMeter === '6/8' ? 6 : 4;
+          state.beatsPerBar = state.strumMeter === '6/8' ? 6 : state.strumMeter === '3/4' ? 3 : 4;
           el.beatsPerBarSelect.value = String(state.beatsPerBar);
           saveCurrentStrum();
           changed = true;
